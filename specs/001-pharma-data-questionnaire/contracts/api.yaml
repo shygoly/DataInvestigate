@@ -1,0 +1,739 @@
+openapi: 3.0.3
+info:
+  title: Pharma Data Requirements Questionnaire API
+  description: API for intelligent dynamic questionnaire system
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:3000/api
+    description: Local development
+
+tags:
+  - name: Sessions
+    description: Questionnaire session management
+  - name: Questions
+    description: Question bank operations
+  - name: Answers
+    description: Answer submission
+  - name: Profiles
+    description: Profile generation and retrieval
+  - name: Contacts
+    description: Contact request handling
+  - name: Admin
+    description: Administrative operations
+
+paths:
+  # ============================================
+  # Sessions
+  # ============================================
+  /sessions:
+    post:
+      tags: [Sessions]
+      summary: Create new questionnaire session
+      operationId: createSession
+      responses:
+        '201':
+          description: Session created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+
+  /sessions/{sessionId}:
+    get:
+      tags: [Sessions]
+      summary: Get session details
+      operationId: getSession
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          description: Session found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /sessions/{sessionId}/next:
+    get:
+      tags: [Sessions]
+      summary: Get next question(s) for session
+      operationId: getNextQuestion
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          description: Next question or completion status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NextQuestionResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /sessions/{sessionId}/progress:
+    get:
+      tags: [Sessions]
+      summary: Get session progress
+      operationId: getProgress
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          description: Progress information
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgressResponse'
+
+  # ============================================
+  # Answers
+  # ============================================
+  /sessions/{sessionId}/answers:
+    post:
+      tags: [Answers]
+      summary: Submit answer for current question
+      operationId: submitAnswer
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnswerInput'
+      responses:
+        '200':
+          description: Answer recorded, returns next question
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NextQuestionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    get:
+      tags: [Answers]
+      summary: Get all answers for session
+      operationId: getAnswers
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          description: List of answers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Answer'
+
+  # ============================================
+  # Questions
+  # ============================================
+  /questions:
+    get:
+      tags: [Questions]
+      summary: Get all questions (optionally filtered)
+      operationId: getQuestions
+      parameters:
+        - name: category
+          in: query
+          schema:
+            $ref: '#/components/schemas/QuestionCategory'
+      responses:
+        '200':
+          description: List of questions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Question'
+
+  /questions/{questionId}:
+    get:
+      tags: [Questions]
+      summary: Get question by ID
+      operationId: getQuestion
+      parameters:
+        - name: questionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Question found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Question'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ============================================
+  # Profiles
+  # ============================================
+  /sessions/{sessionId}/profile:
+    get:
+      tags: [Profiles]
+      summary: Get or generate profile for completed session
+      operationId: getProfile
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          description: Profile data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileResponse'
+        '400':
+          description: Session not yet completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /sessions/{sessionId}/profile/download:
+    get:
+      tags: [Profiles]
+      summary: Download profile as PDF
+      operationId: downloadProfile
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          description: PDF file
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ============================================
+  # Contacts
+  # ============================================
+  /sessions/{sessionId}/contact:
+    post:
+      tags: [Contacts]
+      summary: Submit contact request
+      operationId: submitContactRequest
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactRequestInput'
+      responses:
+        '201':
+          description: Contact request submitted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ============================================
+  # Admin
+  # ============================================
+  /admin/login:
+    post:
+      tags: [Admin]
+      summary: Admin login
+      operationId: adminLogin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password:
+                  type: string
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+        '401':
+          description: Invalid password
+
+  /admin/contacts:
+    get:
+      tags: [Admin]
+      summary: List all contact requests
+      operationId: listContactRequests
+      security:
+        - AdminAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/ContactStatus'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: List of contact requests
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ContactRequestWithProfile'
+                  total:
+                    type: integer
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /admin/contacts/{contactId}:
+    patch:
+      tags: [Admin]
+      summary: Update contact request status
+      operationId: updateContactStatus
+      security:
+        - AdminAuth: []
+      parameters:
+        - name: contactId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  $ref: '#/components/schemas/ContactStatus'
+      responses:
+        '200':
+          description: Status updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /admin/questions:
+    get:
+      tags: [Admin]
+      summary: List all questions with trigger rules
+      operationId: listQuestionsAdmin
+      security:
+        - AdminAuth: []
+      responses:
+        '200':
+          description: List of questions with rules
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/QuestionWithRules'
+
+    put:
+      tags: [Admin]
+      summary: Update question
+      operationId: updateQuestion
+      security:
+        - AdminAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuestionUpdateInput'
+      responses:
+        '200':
+          description: Question updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Question'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+components:
+  securitySchemes:
+    AdminAuth:
+      type: http
+      scheme: bearer
+
+  parameters:
+    SessionId:
+      name: sessionId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    # ============================================
+    # Enums
+    # ============================================
+    QuestionCategory:
+      type: string
+      enum:
+        - A_ENTERPRISE
+        - B_RND
+        - C_CLINICAL
+        - D_MARKET_ACCESS
+        - E_COMMERCIAL
+        - F_COMPETITION
+        - G_GOVERNANCE
+        - H_BUDGET
+
+    QuestionType:
+      type: string
+      enum:
+        - SINGLE_CHOICE
+        - MULTI_CHOICE
+
+    SessionStatus:
+      type: string
+      enum:
+        - IN_PROGRESS
+        - COMPLETED
+        - ABANDONED
+
+    ComplianceLevel:
+      type: string
+      enum:
+        - LOW
+        - MEDIUM
+        - HIGH
+
+    BudgetLevel:
+      type: string
+      enum:
+        - PILOT
+        - PROJECT
+        - SYSTEM
+        - UNDECIDED
+
+    ContactStatus:
+      type: string
+      enum:
+        - PENDING
+        - CONTACTED
+        - CONVERTED
+        - CLOSED
+
+    # ============================================
+    # Core Schemas
+    # ============================================
+    QuestionOption:
+      type: object
+      required: [value, label]
+      properties:
+        value:
+          type: string
+        label:
+          type: string
+
+    Question:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          example: "Q-A1"
+        category:
+          $ref: '#/components/schemas/QuestionCategory'
+        text:
+          type: string
+        type:
+          $ref: '#/components/schemas/QuestionType'
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuestionOption'
+        weight:
+          type: integer
+          minimum: 1
+          maximum: 10
+        isRequired:
+          type: boolean
+
+    QuestionWithRules:
+      allOf:
+        - $ref: '#/components/schemas/Question'
+        - type: object
+          properties:
+            triggerRules:
+              type: array
+              items:
+                $ref: '#/components/schemas/TriggerRule'
+
+    TriggerRule:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        conditions:
+          type: object
+          description: JSON trigger conditions
+        priority:
+          type: integer
+
+    Answer:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        questionId:
+          type: string
+          format: uuid
+        questionCode:
+          type: string
+        selectedOptions:
+          type: array
+          items:
+            type: string
+        isSkipped:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    AnswerInput:
+      type: object
+      required: [questionId, selectedOptions]
+      properties:
+        questionId:
+          type: string
+          format: uuid
+        selectedOptions:
+          type: array
+          items:
+            type: string
+          minItems: 0
+        isSkipped:
+          type: boolean
+          default: false
+
+    SessionResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/SessionStatus'
+        companyType:
+          type: string
+          nullable: true
+        stages:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    NextQuestionResponse:
+      type: object
+      properties:
+        question:
+          $ref: '#/components/schemas/Question'
+          nullable: true
+        progress:
+          $ref: '#/components/schemas/ProgressResponse'
+        isComplete:
+          type: boolean
+
+    ProgressResponse:
+      type: object
+      properties:
+        answered:
+          type: integer
+        total:
+          type: integer
+        percentage:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 100
+
+    ProfileResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        sessionId:
+          type: string
+          format: uuid
+        focusStages:
+          type: array
+          items:
+            type: string
+        dataTypes:
+          type: array
+          items:
+            type: string
+        granularity:
+          type: string
+          nullable: true
+        complianceLevel:
+          $ref: '#/components/schemas/ComplianceLevel'
+        budgetLevel:
+          $ref: '#/components/schemas/BudgetLevel'
+        confidenceScore:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+        createdAt:
+          type: string
+          format: date-time
+
+    ContactRequestInput:
+      type: object
+      required: [name, email]
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        company:
+          type: string
+        message:
+          type: string
+
+    ContactRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        profileId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        company:
+          type: string
+          nullable: true
+        status:
+          $ref: '#/components/schemas/ContactStatus'
+        createdAt:
+          type: string
+          format: date-time
+
+    ContactRequestWithProfile:
+      allOf:
+        - $ref: '#/components/schemas/ContactRequest'
+        - type: object
+          properties:
+            profile:
+              $ref: '#/components/schemas/ProfileResponse'
+
+    QuestionUpdateInput:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+          format: uuid
+        text:
+          type: string
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuestionOption'
+        weight:
+          type: integer
+        triggerRules:
+          type: array
+          items:
+            type: object
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        details:
+          type: object

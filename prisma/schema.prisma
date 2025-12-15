@@ -1,0 +1,183 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// Question Bank
+// ============================================
+
+enum QuestionCategory {
+  A_ENTERPRISE    // 企业背景
+  B_RND           // 研发
+  C_CLINICAL      // 临床
+  D_MARKET_ACCESS // 市场准入
+  E_COMMERCIAL    // 商业化
+  F_COMPETITION   // 竞争分析
+  G_GOVERNANCE    // 数据治理
+  H_BUDGET        // 预算
+}
+
+enum QuestionType {
+  SINGLE_CHOICE
+  MULTI_CHOICE
+}
+
+enum SensitivityLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+model Question {
+  id               String            @id @default(uuid())
+  code             String            @unique // e.g., "Q-A1", "Q-C2"
+  category         QuestionCategory
+  text             String            // Chinese question text
+  type             QuestionType
+  options          Json              // Array of { value: string, label: string }
+  weight           Int               @default(5) // 1-10 scale for confidence calculation
+  sensitivityLevel SensitivityLevel  @default(LOW)
+  isRequired       Boolean           @default(false)
+  orderIndex       Int               // Display order within category
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  triggerRules TriggerRule[]
+  answers      Answer[]
+
+  @@index([category])
+  @@index([code])
+}
+
+model TriggerRule {
+  id         String   @id @default(uuid())
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  conditions Json     // TriggerCondition structure (see types)
+  priority   Int      @default(0) // Higher = evaluated first
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([questionId])
+}
+
+// ============================================
+// Session & Answers
+// ============================================
+
+enum SessionStatus {
+  IN_PROGRESS
+  COMPLETED
+  ABANDONED
+}
+
+model Session {
+  id          String        @id @default(uuid())
+  companyType String?       // Selected company type (cached for quick access)
+  stages      String[]      // Selected stages (cached for quick access)
+  status      SessionStatus @default(IN_PROGRESS)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  completedAt DateTime?
+  expiresAt   DateTime      // 30 days from creation
+
+  answers Answer[]
+  profile Profile?
+
+  @@index([status])
+  @@index([expiresAt])
+}
+
+model Answer {
+  id              String   @id @default(uuid())
+  sessionId       String
+  session         Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  questionId      String
+  question        Question @relation(fields: [questionId], references: [id])
+  selectedOptions String[] // Array of selected option values
+  isSkipped       Boolean  @default(false) // True if user selected "不清楚"
+  createdAt       DateTime @default(now())
+
+  @@unique([sessionId, questionId])
+  @@index([sessionId])
+}
+
+// ============================================
+// Profile & Contact
+// ============================================
+
+enum ComplianceLevel {
+  LOW    // 低
+  MEDIUM // 中
+  HIGH   // 高
+}
+
+enum BudgetLevel {
+  PILOT      // 试点 (<10万)
+  PROJECT    // 项目级 (10-50万)
+  SYSTEM     // 系统级 (50万+)
+  UNDECIDED  // 不确定
+}
+
+model Profile {
+  id              String          @id @default(uuid())
+  sessionId       String          @unique
+  session         Session         @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  focusStages     String[]        // e.g., ["临床", "市场准入"]
+  dataTypes       String[]        // e.g., ["RWD", "AE", "招采"]
+  granularity     String?         // e.g., "医院/患者级"
+  complianceLevel ComplianceLevel @default(MEDIUM)
+  budgetLevel     BudgetLevel     @default(UNDECIDED)
+  confidenceScore Float           @default(0) // 0.0 - 1.0
+  rawData         Json?           // Full calculation details for debugging
+  createdAt       DateTime        @default(now())
+
+  contactRequests ContactRequest[]
+
+  @@index([sessionId])
+}
+
+enum ContactStatus {
+  PENDING    // New request
+  CONTACTED  // Sales has reached out
+  CONVERTED  // Became customer
+  CLOSED     // No follow-up needed
+}
+
+model ContactRequest {
+  id        String        @id @default(uuid())
+  profileId String
+  profile   Profile       @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  name      String
+  email     String
+  phone     String?
+  company   String?
+  message   String?       // Optional additional message
+  status    ContactStatus @default(PENDING)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@index([profileId])
+  @@index([status])
+}
+
+// ============================================
+// Admin
+// ============================================
+
+model AdminSession {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  createdAt DateTime @default(now())
+  expiresAt DateTime // 24 hours from creation
+
+  @@index([token])
+  @@index([expiresAt])
+}

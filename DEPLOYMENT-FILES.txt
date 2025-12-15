@@ -1,0 +1,44 @@
+✅ Fly.io Deployment Files Created
+==================================
+
+Configuration Files:
+📄 Dockerfile                           - Multi-stage production build
+📄 fly.toml                            - Fly.io app configuration  
+📄 .dockerignore                       - Docker build exclusions
+📄 next.config.mjs                     - Updated for standalone output
+
+Deployment Scripts:
+🚀 deploy-fly.sh                       - Automated deployment script (executable)
+📋 .github/workflows/deploy.yml        - GitHub Actions CI/CD workflow
+
+Documentation:
+📚 DEPLOYMENT.md                       - Complete deployment guide
+📚 README-DEPLOYMENT.md                - Quick deployment summary
+📚 .claude/skills/fly-deploy.md       - Deployment skill reference
+
+Application Code:
+💚 src/app/api/health/route.ts        - Health check endpoint
+
+Configuration Updates:
+🔧 .gitignore                         - Added deployment exclusions
+
+Usage:
+======
+
+Quick Deploy:
+  ./deploy-fly.sh
+
+Manual Deploy:
+  fly auth login
+  fly apps create datainvestigate --region sin
+  fly postgres attach evershop-db --app datainvestigate
+  fly secrets set ADMIN_PASSWORD="..." --app datainvestigate
+  fly deploy --app datainvestigate
+
+Verify:
+  fly status --app datainvestigate
+  fly logs --app datainvestigate
+  curl https://datainvestigate.fly.dev/api/health
+
+App URL: https://datainvestigate.fly.dev
+Admin: https://datainvestigate.fly.dev/admin
